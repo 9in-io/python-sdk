@@ -1,0 +1,88 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "9in"
+version = "0.1.0"
+description = "Official Python SDK for 9in: sign-in (OIDC + PKCE), access token verification, Management API, adapters and webhooks."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Cubelet Ltd", email = "info@cubelet.co.uk" }]
+keywords = ["9in", "openid-connect", "oidc", "oauth2", "sso", "single-sign-on", "jwt", "authentication", "pkce", "webhooks"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Framework :: Flask",
+    "Framework :: FastAPI",
+    "Topic :: Internet :: WWW/HTTP :: Session",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+dependencies = ["cryptography>=42"]
+
+[project.optional-dependencies]
+flask = ["flask>=2.3"]
+fastapi = ["fastapi>=0.100"]
+
+[project.urls]
+Homepage = "https://9in.io"
+Documentation = "https://9in.io/docs/"
+Source = "https://github.com/9in-io/python-sdk"
+Issues = "https://github.com/9in-io/python-sdk/issues"
+Changelog = "https://github.com/9in-io/python-sdk/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "flask>=2.3",
+    "fastapi>=0.100",
+    "httpx>=0.27",
+    "mypy>=1.10",
+    "ruff>=0.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nine"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/nine", "tests", "examples", "README.md", "CHANGELOG.md", "LICENSE", "docs/img"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["live: end-to-end tests against live 9in tenants (NINE_E2E=1)"]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning", "ignore:Using `httpx` with"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "RUF"]
+ignore = ["S101", "S105", "S106", "S107", "RUF001", "RUF002", "RUF003", "RUF022"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B017", "RUF012"]
+"examples/*" = ["S"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/nine"]
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+module = ["flask.*", "fastapi.*", "starlette.*"]
+ignore_missing_imports = true
