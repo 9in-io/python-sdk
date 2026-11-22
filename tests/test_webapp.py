@@ -9,10 +9,10 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from support import AUDIENCE, CLIENT_ID, CLIENT_SECRET, ISSUER, REDIRECT, FakeTenant, id_token, make_key, response
 
 import nine
 from nine import InvalidStateError, InvalidTokenError, MemoryCache, NineError, TokenSet, WebAppAuth, code_challenge
+from support import AUDIENCE, CLIENT_ID, CLIENT_SECRET, ISSUER, REDIRECT, FakeTenant, id_token, make_key, response
 
 
 def auth(tenant: FakeTenant, **kw: Any) -> WebAppAuth:
@@ -28,7 +28,9 @@ def params(url: str) -> dict[str, str]:
 def sign_in(tenant: FakeTenant, client: WebAppAuth, **login: Any) -> tuple[TokenSet, dict[str, Any]]:
     started = client.create_login(**login)
     callback = tenant.authorize(started.url)
-    return client.handle_callback(f"{REDIRECT}?code={callback['code']}&state={callback['state']}&iss={callback['iss']}", started.pending), started.pending
+    return client.handle_callback(
+        f"{REDIRECT}?code={callback['code']}&state={callback['state']}&iss={callback['iss']}", started.pending
+    ), started.pending
 
 
 def test_authorization_url(tenant: FakeTenant) -> None:
@@ -64,7 +66,9 @@ def test_signup_prompt_and_extra_params(tenant: FakeTenant) -> None:
     assert "prompt" not in params(client.create_login(screen="login").url)
     with pytest.raises(NineError):
         client.create_login(screen="register")
-    login = client.create_login(extra={"state": "forced", "code_challenge": "x", "scope": "admin", "acr_values": "mfa", "prompt": "consent"})
+    login = client.create_login(
+        extra={"state": "forced", "code_challenge": "x", "scope": "admin", "acr_values": "mfa", "prompt": "consent"}
+    )
     q = params(login.url)
     assert q["state"] == login.pending["state"] != "forced"
     assert q["code_challenge"] != "x"
@@ -219,7 +223,9 @@ def test_errors_from_9in(tenant: FakeTenant) -> None:
     client = auth(tenant)
     started = client.create_login()
     with pytest.raises(NineError) as caught:
-        client.handle_callback({"error": "access_denied", "error_description": "The user said no", "state": started.pending["state"]}, started.pending)
+        client.handle_callback(
+            {"error": "access_denied", "error_description": "The user said no", "state": started.pending["state"]}, started.pending
+        )
     assert (caught.value.error, caught.value.description, caught.value.status) == ("access_denied", "The user said no", 400)
     with pytest.raises(NineError) as caught:
         client.handle_callback(f"{REDIRECT}?error=login_required&state=x", started.pending)
@@ -394,7 +400,12 @@ def test_revoke_and_logout(tenant: FakeTenant) -> None:
 
     url = client.logout_url(id_token_hint=tokens.id_token, post_logout_redirect_uri="https://app.acme.test/", state="s1")
     assert url.startswith(ISSUER + "/oauth/logout?")
-    assert params(url) == {"client_id": CLIENT_ID, "id_token_hint": str(tokens.id_token), "post_logout_redirect_uri": "https://app.acme.test/", "state": "s1"}
+    assert params(url) == {
+        "client_id": CLIENT_ID,
+        "id_token_hint": str(tokens.id_token),
+        "post_logout_redirect_uri": "https://app.acme.test/",
+        "state": "s1",
+    }
     assert params(client.logout_url()) == {"client_id": CLIENT_ID}
 
 
@@ -421,7 +432,13 @@ def test_from_env(monkeypatch: pytest.MonkeyPatch, tenant: FakeTenant) -> None:
     monkeypatch.setenv("NINE_REDIRECT_URI", REDIRECT)
     monkeypatch.setenv("NINE_AUDIENCE", AUDIENCE)
     client = WebAppAuth.from_env(http=tenant.http)
-    assert (client.issuer, client.client_id, client.redirect_uri, client.audience, client.confidential) == (ISSUER, CLIENT_ID, REDIRECT, AUDIENCE, True)
+    assert (client.issuer, client.client_id, client.redirect_uri, client.audience, client.confidential) == (
+        ISSUER,
+        CLIENT_ID,
+        REDIRECT,
+        AUDIENCE,
+        True,
+    )
     other = WebAppAuth.from_env(http=tenant.http, redirect_uri="https://other/cb", client_secret=None, scopes="openid email")
     assert other.redirect_uri == "https://other/cb" and not other.confidential and other.scopes == ("openid", "email")
 

@@ -7,9 +7,9 @@ import time
 from typing import Any
 
 import pytest
-from support import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeHttp, FakeTenant, Request, response
 
 from nine import ManagementClient, NineError
+from support import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeHttp, FakeTenant, Request, response
 
 USER = {"id": "usr_1", "email": "jane@acme.test", "email_verified": True, "blocked": False, "metadata": {}}
 
@@ -39,13 +39,21 @@ class Api:
         http.on("POST", ISSUER + "/oauth/token", token)
         routes = {
             ("GET", "/users"): lambda r: response(200, {"users": [USER], "next_cursor": None, "total": 1}),
-            ("GET", "/users/usr_1"): lambda r: response(200, {"user": USER, "identities": [], "sessions": [], "has_password": True, "mfa": {"enabled": False}}),
+            ("GET", "/users/usr_1"): lambda r: response(
+                200, {"user": USER, "identities": [], "sessions": [], "has_password": True, "mfa": {"enabled": False}}
+            ),
             ("GET", "/users/lookup"): self._lookup,
-            ("POST", "/users"): lambda r: response(201, {"user": {**USER, **r.json()}}) if r.json().get("email") != "taken@acme.test" else response(409, {"error": "user_exists", "error_description": "email taken"}),
+            ("POST", "/users"): lambda r: (
+                response(201, {"user": {**USER, **r.json()}})
+                if r.json().get("email") != "taken@acme.test"
+                else response(409, {"error": "user_exists", "error_description": "email taken"})
+            ),
             ("POST", "/users/import"): lambda r: response(200, {"results": [{"index": 0, "ok": True, "status": "created", "id": "imp_1"}]}),
             ("PATCH", "/users/usr_1"): lambda r: response(200, {"user": {**USER, **r.json()}}),
             ("DELETE", "/users/usr_1"): lambda r: response(204),
-            ("POST", "/users/usr_1/login-link"): lambda r: response(200, {"url": f"{ISSUER}/login-link/abc", "expires_at": "2026-11-22T10:00:00.000Z"}),
+            ("POST", "/users/usr_1/login-link"): lambda r: response(
+                200, {"url": f"{ISSUER}/login-link/abc", "expires_at": "2026-11-22T10:00:00.000Z"}
+            ),
             ("GET", "/users/usr_1/sessions"): lambda r: response(200, {"sessions": [{"sid": "sid_1", "user_id": "usr_1"}]}),
             ("DELETE", "/users/usr_1/sessions"): lambda r: response(200, {"revoked": 2}),
             ("DELETE", "/sessions/sid_1"): lambda r: response(204),
@@ -101,7 +109,11 @@ def test_users(client: ManagementClient, api: Api) -> None:
         client.find_user("name", "Jane")
     created = client.create_user({"email": "new@acme.test", "password": "pw", "email_verified": True, "metadata": {"plan": "pro"}})
     assert created["email"] == "new@acme.test"
-    assert api.calls[-1][:3] == ("POST", "/users", {"email": "new@acme.test", "password": "pw", "email_verified": True, "metadata": {"plan": "pro"}})
+    assert api.calls[-1][:3] == (
+        "POST",
+        "/users",
+        {"email": "new@acme.test", "password": "pw", "email_verified": True, "metadata": {"plan": "pro"}},
+    )
     assert client.update_user("usr_1", {"name": "Jane D"})["name"] == "Jane D"
     assert api.calls[-1][:3] == ("PATCH", "/users/usr_1", {"name": "Jane D"})
     assert client.block_user("usr_1")["blocked"] is True
@@ -117,9 +129,15 @@ def test_users(client: ManagementClient, api: Api) -> None:
 
 
 def test_import_and_login_links(client: ManagementClient, api: Api) -> None:
-    result = client.import_users([{"id": "imp_1", "email": "x@acme.test", "password_hash": "$2b$..."}], on_conflict="update", source="legacy")
+    result = client.import_users(
+        [{"id": "imp_1", "email": "x@acme.test", "password_hash": "$2b$..."}], on_conflict="update", source="legacy"
+    )
     assert result["results"][0]["status"] == "created"
-    assert api.calls[-1][2] == {"users": [{"id": "imp_1", "email": "x@acme.test", "password_hash": "$2b$..."}], "on_conflict": "update", "source": "legacy"}
+    assert api.calls[-1][2] == {
+        "users": [{"id": "imp_1", "email": "x@acme.test", "password_hash": "$2b$..."}],
+        "on_conflict": "update",
+        "source": "legacy",
+    }
     client.import_users([{"email": "y@acme.test"}])
     assert api.calls[-1][2] == {"users": [{"email": "y@acme.test"}]}
     with pytest.raises(NineError):

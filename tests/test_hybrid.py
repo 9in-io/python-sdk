@@ -7,10 +7,10 @@ import time
 from typing import Any
 
 import pytest
-from support import AUDIENCE, CLIENT_ID, CLIENT_SECRET, ISSUER, FakeTenant, access_token, response
 
 import nine
 from nine import HybridTokenVerifier, InsufficientScopeError, InvalidTokenError, MemoryCache, NineError, create_token_verifier
+from support import AUDIENCE, CLIENT_ID, CLIENT_SECRET, ISSUER, FakeTenant, access_token, response
 
 
 def hybrid(tenant: FakeTenant, **kw: Any) -> HybridTokenVerifier:
@@ -72,7 +72,9 @@ def test_hybrid_introspects_once_and_caches(tenant: FakeTenant) -> None:
         assert v.verify(f"Bearer {token}", scope="orders:read")["sub"] == "usr_123"
     assert live.calls == 1
     request = next(r for r in tenant.http.requests if r.path.endswith("/introspect"))
-    assert request.header("Authorization", ).startswith("Basic ")  # type: ignore[union-attr]
+    assert request.header(
+        "Authorization",
+    ).startswith("Basic ")  # type: ignore[union-attr]
     assert request.form == {"token": token}
     # The local check still runs every time: scope and audience apply per call.
     with pytest.raises(InsufficientScopeError):
@@ -156,7 +158,16 @@ def test_opaque_tokens(monkeypatch: pytest.MonkeyPatch, tenant: FakeTenant) -> N
     monkeypatch.setattr(time, "time", lambda: clock[0])
     live = Live(tenant)
     now = int(clock[0])
-    live.opaque["9in_at_good"] = {"iss": ISSUER, "sub": "usr_9", "aud": AUDIENCE, "scope": "orders:read", "exp": now + 600, "jti": "j9", "sid": "s9", "client_id": CLIENT_ID}
+    live.opaque["9in_at_good"] = {
+        "iss": ISSUER,
+        "sub": "usr_9",
+        "aud": AUDIENCE,
+        "scope": "orders:read",
+        "exp": now + 600,
+        "jti": "j9",
+        "sid": "s9",
+        "client_id": CLIENT_ID,
+    }
     live.opaque["9in_at_other_api"] = {**live.opaque["9in_at_good"], "aud": "https://other"}
     live.opaque["9in_at_foreign"] = {**live.opaque["9in_at_good"], "iss": "https://evil.example"}
     v = hybrid(tenant)

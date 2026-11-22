@@ -10,8 +10,6 @@ import pytest
 
 flask = pytest.importorskip("flask")
 
-from support import AUDIENCE, CLIENT_ID, CLIENT_SECRET, ISSUER, FakeTenant, access_token, response  # noqa: E402
-
 from nine import HybridTokenVerifier, TokenVerifier, WebAppAuth  # noqa: E402
 from nine.flask import (  # noqa: E402
     TOKENS_KEY,
@@ -22,6 +20,7 @@ from nine.flask import (  # noqa: E402
     login_required,
     require_auth,
 )
+from support import AUDIENCE, CLIENT_ID, CLIENT_SECRET, ISSUER, FakeTenant, access_token, response  # noqa: E402
 
 
 def make_app(tenant: FakeTenant, **blueprint: Any) -> Any:

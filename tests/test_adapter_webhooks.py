@@ -54,7 +54,19 @@ class Users(Adapter):
         self.events.append(event)
 
 
-def call(handler: AdapterHandler, route: str, payload: Any, *, secret: str = SECRET, method: str = "POST", path: str | None = None, request_id: str = "req_1", signed_path: str | None = None, timestamp: int | None = None, headers: dict[str, str] | None = None) -> Any:
+def call(
+    handler: AdapterHandler,
+    route: str,
+    payload: Any,
+    *,
+    secret: str = SECRET,
+    method: str = "POST",
+    path: str | None = None,
+    request_id: str = "req_1",
+    signed_path: str | None = None,
+    timestamp: int | None = None,
+    headers: dict[str, str] | None = None,
+) -> Any:
     body = payload if isinstance(payload, (str, bytes)) else json.dumps(payload)
     path = path or f"{BASE}/{route}"
     sig = sign_payload(secret, "POST", signed_path or path, body, timestamp)
@@ -75,7 +87,9 @@ def handler(users: Users) -> AdapterHandler:
 def test_authenticate(handler: AdapterHandler) -> None:
     ok = call(handler, "authenticate", {"identifier": {"type": "email", "value": "jane@acme.test"}, "password": "hunter2"})
     assert ok.status == 200
-    assert ok.json() == {"user": {"id": "42", "email": "jane@acme.test", "email_verified": True, "name": "Jane", "metadata": {"plan": "pro"}}}
+    assert ok.json() == {
+        "user": {"id": "42", "email": "jane@acme.test", "email_verified": True, "name": "Jane", "metadata": {"plan": "pro"}}
+    }
     assert ok.headers["Content-Type"] == "application/json"
     # The response is signed over path#request-id and the exact body bytes.
     assert verify_signature(SECRET, ok.headers["9in-signature"], "POST", "/nine/authenticate#req_1", ok.body)
@@ -121,7 +135,12 @@ def test_user_lookup(handler: AdapterHandler, users: Users) -> None:
 
 
 def test_events(handler: AdapterHandler, users: Users) -> None:
-    event = {"id": "evt_1", "event_type": "otp.requested", "created_at": "2026-11-09T08:00:00.000Z", "data": {"user_id": "42", "channel": "email", "to": "jane@acme.test", "code": "482913"}}
+    event = {
+        "id": "evt_1",
+        "event_type": "otp.requested",
+        "created_at": "2026-11-09T08:00:00.000Z",
+        "data": {"user_id": "42", "channel": "email", "to": "jane@acme.test", "code": "482913"},
+    }
     result = call(handler, "event", event)
     assert (result.status, result.body) == (204, b"")
     assert "Content-Type" not in result.headers
@@ -179,7 +198,7 @@ def test_secret_rotation_and_header_forms(users: Users) -> None:
 def test_methods_json_and_routes(handler: AdapterHandler) -> None:
     get = call(handler, "user", {"id": "42"}, method="GET")
     assert (get.status, get.headers["Allow"]) == (405, "POST")
-    for body in ["not json", "[1,2]", "\"text\"", b"\xff\xfe"]:
+    for body in ["not json", "[1,2]", '"text"', b"\xff\xfe"]:
         result = call(handler, "user", body)
         assert (result.status, result.json()) == (400, {"error": "invalid_json"})
         assert "9in-signature" in result.headers
@@ -214,10 +233,19 @@ def test_adapter_user() -> None:
 # Webhooks
 
 WEBHOOK_SECRET = "whsec_test"
-EVENT = {"id": "evt_1", "event_type": "user.created", "created_at": "2026-11-09T08:00:00.000Z", "tenant": "tnt_1", "environment": "production", "data": {"user": {"id": "usr_1"}}}
+EVENT = {
+    "id": "evt_1",
+    "event_type": "user.created",
+    "created_at": "2026-11-09T08:00:00.000Z",
+    "tenant": "tnt_1",
+    "environment": "production",
+    "data": {"user": {"id": "usr_1"}},
+}
 
 
-def signed(event: Any = EVENT, *, secret: str = WEBHOOK_SECRET, path: str = "/nine/webhook", timestamp: int | None = None) -> tuple[bytes, str]:
+def signed(
+    event: Any = EVENT, *, secret: str = WEBHOOK_SECRET, path: str = "/nine/webhook", timestamp: int | None = None
+) -> tuple[bytes, str]:
     body = (event if isinstance(event, str) else json.dumps(event)).encode()
     return body, sign_payload(secret, "POST", path, body, timestamp)
 
@@ -233,7 +261,15 @@ def test_verify_webhook() -> None:
 
 @pytest.mark.parametrize(
     ("case", "reason"),
-    [("wrong secret", "mismatch"), ("altered body", "mismatch"), ("other path", "mismatch"), ("no signature", "missing"), ("too old", "expired"), ("not a POST", "mismatch"), ("garbled", "malformed")],
+    [
+        ("wrong secret", "mismatch"),
+        ("altered body", "mismatch"),
+        ("other path", "mismatch"),
+        ("no signature", "missing"),
+        ("too old", "expired"),
+        ("not a POST", "mismatch"),
+        ("garbled", "malformed"),
+    ],
 )
 def test_webhook_refusals(case: str, reason: str) -> None:
     body, sig = signed()

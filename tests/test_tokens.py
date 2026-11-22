@@ -7,6 +7,9 @@ import time
 from typing import Any
 
 import pytest
+
+import nine
+from nine import InsufficientScopeError, InvalidTokenError, NineError, TokenVerifier, _jwt, verify_access_token, verify_id_token
 from support import (
     ASYMMETRIC_ALGS,
     AUDIENCE,
@@ -23,10 +26,6 @@ from support import (
     make_key,
     response,
 )
-
-import nine
-from nine import InsufficientScopeError, InvalidTokenError, NineError, TokenVerifier, verify_access_token, verify_id_token
-from nine import _jwt
 
 
 def verifier(tenant: FakeTenant, **kw: Any) -> TokenVerifier:
@@ -451,7 +450,9 @@ def test_pss_salt_length_must_be_the_hash_length() -> None:
     tenant = FakeTenant(keys=[key])
     good = access_token(key)
     head, body, _ = good.split(".")
-    other_salt = key.private.sign(f"{head}.{body}".encode(), padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=20), hashes.SHA256())
+    other_salt = key.private.sign(
+        f"{head}.{body}".encode(), padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=20), hashes.SHA256()
+    )
     with pytest.raises(InvalidTokenError):
         verifier(tenant).verify(f"{head}.{body}.{b64(other_salt)}")
 

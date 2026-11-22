@@ -1,6 +1,6 @@
 """FastAPI helpers: an access-token dependency and a verified-webhook dependency.
 
-    from fastapi import Depends, FastAPI
+    from fastapi import Depends, FastAPI, Response
     from nine.fastapi import require_auth, webhook_event
 
     app = FastAPI()
@@ -9,9 +9,10 @@
     def orders(claims: dict = Depends(require_auth(scope="orders:read"))):
         return {"user": claims["sub"]}
 
-    @app.post("/nine/webhook", status_code=204)
+    @app.post("/nine/webhook")
     def webhook(event: dict = Depends(webhook_event())):
         verifier.handle_event(event)
+        return Response(status_code=204)
 
 Tokens are verified with :func:`nine.create_token_verifier` (from ``NINE_*``) unless you pass
 a verifier. The dependencies are plain functions, so FastAPI runs them in its thread pool and

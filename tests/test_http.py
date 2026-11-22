@@ -50,7 +50,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/redirect":
             self._send(307, b"", {"Location": "http://127.0.0.1:1/token"})
         else:
-            self._send(400, json.dumps({"error": "invalid_grant", "error_description": "nope"}).encode(), {"Content-Type": "application/json"})
+            self._send(
+                400, json.dumps({"error": "invalid_grant", "error_description": "nope"}).encode(), {"Content-Type": "application/json"}
+            )
 
 
 @pytest.fixture(scope="module")

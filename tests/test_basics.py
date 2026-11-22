@@ -35,7 +35,9 @@ def test_accepted_issuers(issuer: str, expected: str) -> None:
     assert normalize_issuer(issuer) == expected
 
 
-@pytest.mark.parametrize("issuer", ["http://acme.9in.io", "http://auth:8897", "http://10.0.0.1", "http://localhost.evil.com", "ftp://acme.9in.io"])
+@pytest.mark.parametrize(
+    "issuer", ["http://acme.9in.io", "http://auth:8897", "http://10.0.0.1", "http://localhost.evil.com", "ftp://acme.9in.io"]
+)
 def test_insecure_issuers_are_refused(issuer: str) -> None:
     with pytest.raises(NineError) as caught:
         normalize_issuer(issuer)

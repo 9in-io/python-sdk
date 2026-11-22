@@ -9,9 +9,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import nine  # noqa: E402
-from nine import _framework  # noqa: E402
-from support import FakeTenant  # noqa: E402
+import nine
+from nine import _framework
+from support import FakeTenant
 
 
 @pytest.fixture(autouse=True)
