@@ -316,3 +316,50 @@ def test_create_token_verifier_from_env(monkeypatch: pytest.MonkeyPatch, tenant:
     v = create_token_verifier(http=tenant.http)
     assert (v.mode, v.local.audience) == ("introspect", "https://api2")
     assert create_token_verifier(mode="local", audience="x").mode == "local"
+
+
+def test_clear_in_one_worker_reaches_the_others(monkeypatch: pytest.MonkeyPatch, tenant: FakeTenant) -> None:
+    clock = [50_000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    live = Live(tenant)
+    shared = MemoryCache()
+    token = access_token(tenant.signing)  # type: ignore[arg-type]
+    worker_1, worker_2 = hybrid(tenant, cache=shared), hybrid(tenant, cache=shared)
+    worker_2.verify(token)
+    live.revoked.add(token)
+    worker_1.clear()
+    assert worker_2.verify(token)  # still its cached generation for a few seconds…
+    clock[0] += 6
+    with pytest.raises(InvalidTokenError):
+        worker_2.verify(token)  # …then it reads the new one and asks 9in again
+
+
+def test_waiters_get_their_own_error(tenant: FakeTenant) -> None:
+    def failing(token: str) -> dict[str, Any]:
+        time.sleep(0.1)
+        raise NineError("network_error", "timed out")
+
+    original = tenant.http.routes[("POST", ISSUER + "/oauth/introspect")]
+
+    def endpoint(req: Any) -> Any:
+        failing("x")
+        return original(req)
+
+    tenant.http.on("POST", ISSUER + "/oauth/introspect", endpoint)
+    v = hybrid(tenant, mode="introspect")
+    token = access_token(tenant.signing)  # type: ignore[arg-type]
+    errors: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            v.verify(token)
+        except NineError as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=run) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(errors) == 4 and all(e.error == "network_error" for e in errors)
+    assert len({id(e) for e in errors}) == 4

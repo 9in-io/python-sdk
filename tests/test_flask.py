@@ -190,3 +190,14 @@ def test_helpers_outside_a_sign_in(tenant: FakeTenant) -> None:
             get_access_token()
         flask.session[TOKENS_KEY] = {"broken": True}
         assert current_user() is None
+
+
+def test_default_verifier_warns_without_an_audience(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, tenant: FakeTenant
+) -> None:
+    import nine._framework as fw
+
+    monkeypatch.setattr(fw, "create_token_verifier", lambda: HybridTokenVerifier(ISSUER, http=tenant.http))
+    with caplog.at_level("WARNING", logger="nine"):
+        fw.default_verifier()
+    assert "NINE_AUDIENCE is not set" in caplog.text

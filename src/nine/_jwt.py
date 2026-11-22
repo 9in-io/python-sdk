@@ -39,6 +39,8 @@ _CURVES: dict[str, ec.EllipticCurve] = {"P-256": ec.SECP256R1(), "P-384": ec.SEC
 
 JWKS_TTL = 600
 MISS_THROTTLE = 60
+#: At most one forced JWKS refetch per issuer this often, whatever the kid (junk kids can't make you hammer 9in).
+REFETCH_INTERVAL = 10
 MIN_RSA_BITS = 2048
 
 
@@ -181,6 +183,7 @@ _missing: dict[str, float] = {}
 _jwks_lock = threading.Lock()
 _fetch_locks: dict[str, threading.Lock] = {}
 _generation: dict[str, int] = {}
+_last_forced: dict[str, float] = {}
 
 
 def _fetch_lock(issuer: str) -> threading.Lock:
@@ -248,10 +251,15 @@ def find_key(issuer: str, kid: Any, http: HttpClient, cache: Cache | None = None
         if key.get("kid") == kid:
             return key
     miss_key = f"{issuer}|{kid}"
+    now = time.monotonic()
     with _jwks_lock:
         missed_at = _missing.get(miss_key)
-    if missed_at is not None and time.monotonic() - missed_at < MISS_THROTTLE:
-        return None
+        if missed_at is not None and now - missed_at < MISS_THROTTLE:
+            return None
+        forced_at = _last_forced.get(issuer)
+        if forced_at is not None and now - forced_at < REFETCH_INTERVAL:
+            return None
+        _last_forced[issuer] = now
     for key in jwks(issuer, http, cache, force=True):
         if key.get("kid") == kid:
             return key
@@ -300,6 +308,7 @@ def clear_caches() -> None:
     with _jwks_lock:
         _jwks.clear()
         _missing.clear()
+        _last_forced.clear()
     with _key_lock:
         _key_cache.clear()
     clear_discovery()

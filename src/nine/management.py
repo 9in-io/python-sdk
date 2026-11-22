@@ -21,7 +21,7 @@ import json
 import threading
 import time
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import Any
 from urllib.parse import quote, urlencode
 
 from . import env
@@ -34,6 +34,13 @@ __all__ = ["ManagementClient", "MANAGEMENT_SCOPES"]
 
 MANAGEMENT_SCOPES = ("management:users:read", "management:users:write", "management:sessions:write")
 LOOKUP_FIELDS = ("email", "phone_number", "username")
+
+
+def _user(body: dict[str, Any]) -> dict[str, Any]:
+    user = body.get("user")
+    if not isinstance(user, dict):
+        raise NineError("request_failed", "the response has no user")
+    return user
 
 
 def _seg(value: str) -> str:
@@ -119,7 +126,7 @@ class ManagementClient:
         if field not in LOOKUP_FIELDS:
             raise NineError("invalid_request", "field is email, phone_number or username")
         try:
-            return cast("dict[str, Any]", self._request("GET", "/users/lookup?" + urlencode({field: value}))["user"])
+            return _user(self._request("GET", "/users/lookup?" + urlencode({field: value})))
         except NineError as error:
             if error.status == 404:
                 return None
@@ -135,7 +142,7 @@ class ManagementClient:
         ``picture``, ``locale``, ``zoneinfo``, ``birthdate``, ``metadata``, ``blocked``,
         ``password`` or ``password_hash``. Unknown keys are refused (``invalid_user``); an
         existing email is ``409``."""
-        return cast("dict[str, Any]", self._request("POST", "/users", dict(user))["user"])
+        return _user(self._request("POST", "/users", dict(user)))
 
     def import_users(self, users: Sequence[Mapping[str, Any]], **options: Any) -> dict[str, Any]:
         """Bulk import, up to 500 users per call: ``{"results": [{"index", "ok", "status", "id"…}]}``.
@@ -158,7 +165,7 @@ class ManagementClient:
 
     def update_user(self, user_id: str, changes: Mapping[str, Any]) -> dict[str, Any]:
         """Changes the fields you send (``metadata`` is replaced as a whole) and returns the user."""
-        return cast("dict[str, Any]", self._request("PATCH", "/users/" + _seg(user_id), dict(changes))["user"])
+        return _user(self._request("PATCH", "/users/" + _seg(user_id), dict(changes)))
 
     def delete_user(self, user_id: str) -> None:
         """Deletes the user (a ``user.deleted`` webhook follows)."""

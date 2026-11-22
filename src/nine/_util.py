@@ -146,8 +146,11 @@ def normalize_issuer(issuer: str, allow_insecure: bool = False) -> str:
             "insecure_issuer",
             f"issuer must use https (got {scheme}://{parts.netloc}); plain http is only accepted for localhost",
         )
-    # Scheme and host are case-insensitive; 9in names itself in lower case.
-    return f"{scheme}://{parts.netloc.lower()}{parts.path}".rstrip("/")
+    # Scheme and host are case-insensitive and the default port is implied; 9in names itself by origin.
+    netloc = parts.netloc.lower()
+    if (scheme, parts.port) in (("https", 443), ("http", 80)):
+        netloc = netloc.rsplit(":", 1)[0]
+    return f"{scheme}://{netloc}{parts.path}".rstrip("/")
 
 
 def same_issuer(a: Any, b: str) -> bool:

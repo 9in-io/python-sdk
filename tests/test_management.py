@@ -262,3 +262,10 @@ def test_non_json_success_is_an_error() -> None:
     with pytest.raises(NineError) as caught:
         ManagementClient(ISSUER, CLIENT_ID, CLIENT_SECRET, http=http).list_users()
     assert caught.value.error == "request_failed"
+
+
+def test_answer_without_a_user_is_a_nine_error(tenant: FakeTenant, api: Api) -> None:
+    tenant.http.on("POST", ISSUER + "/api/v1/users", api._wrap(lambda r: response(200, {})))
+    with pytest.raises(NineError) as caught:
+        ManagementClient(ISSUER, CLIENT_ID, CLIENT_SECRET, http=tenant.http).create_user({"email": "x@acme.test"})
+    assert caught.value.error == "request_failed"

@@ -458,3 +458,23 @@ def test_token_set_round_trip(tenant: FakeTenant) -> None:
         with pytest.raises(NineError):
             TokenSet.from_dict(bad)  # type: ignore[arg-type]
     assert TokenSet.from_dict({"access_token": "a", "return_to": "//evil", "expires_at": "x", "claims": "no"}) == TokenSet(access_token="a")
+
+
+def test_a_code_exchange_that_never_reached_9in_can_be_retried(tenant: FakeTenant) -> None:
+    client = auth(tenant)
+    started = client.create_login()
+    cb = tenant.authorize(started.url)
+    original = tenant.http.routes[("POST", ISSUER + "/oauth/token")]
+
+    def down(req: Any) -> Any:
+        raise NineError("network_error", "timed out")
+
+    tenant.http.on("POST", ISSUER + "/oauth/token", down)
+    with pytest.raises(NineError) as caught:
+        client.handle_callback(cb, started.pending)
+    assert caught.value.error == "network_error"
+    tenant.http.on("POST", ISSUER + "/oauth/token", original)
+    assert client.handle_callback(cb, started.pending).access_token
+    # An answer from 9in (here invalid_grant: the code is spent) keeps the state used.
+    with pytest.raises(InvalidStateError):
+        client.handle_callback(cb, started.pending)

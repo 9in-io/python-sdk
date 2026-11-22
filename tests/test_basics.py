@@ -199,3 +199,10 @@ def test_error_shapes() -> None:
     assert nine.InsufficientScopeError().status == 403
     assert nine.InvalidStateError().error == "invalid_state"
     assert issubclass(nine.SignatureError, NineError)
+
+
+def test_default_ports_are_dropped() -> None:
+    assert normalize_issuer("https://acme.9in.io:443/") == "https://acme.9in.io"
+    assert normalize_issuer("http://localhost:80") == "http://localhost"
+    assert normalize_issuer("https://acme.9in.io:8443") == "https://acme.9in.io:8443"
+    assert normalize_issuer("http://[::1]:80") == "http://[::1]"

@@ -281,6 +281,7 @@ def test_unknown_kid_refetches_once_then_is_throttled(monkeypatch: pytest.Monkey
     assert tenant.http.count("GET", "/jwks.json") == 2
 
     # A junk kid: one refetch, then ignored for a minute.
+    clock[0] += 11
     junk = access_token(make_key("ES256", "junk"))
     for _ in range(5):
         with pytest.raises(InvalidTokenError) as caught:
@@ -507,3 +508,20 @@ def test_id_token_rejections(tenant: FakeTenant) -> None:
 def test_id_token_with_a_shared_secret(tenant: FakeTenant) -> None:
     token = jwt({"alg": "HS256", "typ": "JWT"}, {"iss": ISSUER, "aud": CLIENT_ID, "sub": "u", "exp": int(time.time()) + 60}, HS_SECRET)
     assert verify_id_token(token, issuer=ISSUER, client_id=CLIENT_ID, secret=HS_SECRET, http=tenant.http)["sub"] == "u"
+
+
+def test_forced_refetches_are_rate_limited_per_issuer(monkeypatch: pytest.MonkeyPatch, tenant: FakeTenant) -> None:
+    clock = [20_000.0]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    v = verifier(tenant)
+    v.verify(access_token(tenant.signing))  # type: ignore[arg-type]
+    # A different random kid on every request: at most one JWKS refetch per 10 seconds.
+    for i in range(20):
+        with pytest.raises(InvalidTokenError):
+            v.verify(access_token(make_key("ES256", f"junk-{i}")))
+        clock[0] += 0.4
+    assert tenant.http.count("GET", "/jwks.json") == 2
+    clock[0] += 10
+    with pytest.raises(InvalidTokenError):
+        v.verify(access_token(make_key("ES256", "junk-late")))
+    assert tenant.http.count("GET", "/jwks.json") == 3

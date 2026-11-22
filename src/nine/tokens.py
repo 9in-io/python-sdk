@@ -303,16 +303,21 @@ class _SharedAnswers:
 
     INDEXED = ("jti", "sid", "sub")
     INDEX_MAX = 500
+    GENERATION_RECHECK = 5.0
 
     def __init__(self, cache: Cache, ttl: int) -> None:
         self._cache = cache
         self._ttl = max(1, ttl)
         self._prefix: str | None = None
+        self._read_at = 0.0
 
     def _p(self) -> str:
-        if self._prefix is None:
+        # Re-read the generation now and then, so a clear() by another process takes effect here too.
+        now = time.monotonic()
+        if self._prefix is None or now - self._read_at > self.GENERATION_RECHECK:
             generation = self._cache.get("nine:at:gen") or "0"
             self._prefix = f"nine:at:{generation}:"
+            self._read_at = now
         return self._prefix
 
     def _index_key(self, field: str, value: str) -> str:
@@ -522,8 +527,11 @@ class HybridTokenVerifier:
                 pending = self._inflight[key] = _Inflight()
         if not owner:
             pending.done.wait(30)
-            if pending.error is not None:
-                raise pending.error
+            shared = pending.error
+            if isinstance(shared, NineError):
+                raise NineError(shared.error, shared.description, shared.status, body=shared.body) from shared
+            if shared is not None:
+                raise NineError("introspection_failed", f"introspection failed ({type(shared).__name__})") from shared
             if pending.done.is_set():
                 return pending.result
             return self._introspect(token)

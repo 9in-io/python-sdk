@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from typing import Any
 
+from ._util import log
 from .errors import InsufficientScopeError, InvalidTokenError, NineError
 from .tokens import HybridTokenVerifier, create_token_verifier
 
@@ -18,6 +19,11 @@ def default_verifier() -> HybridTokenVerifier:
     with _lock:
         if _default_verifier is None:
             _default_verifier = create_token_verifier()
+            if not _default_verifier.local.audience:
+                log.warning(
+                    "nine: NINE_AUDIENCE is not set, so access tokens issued for any API of the tenant are accepted; "
+                    "set it to your API's identifier"
+                )
         return _default_verifier
 
 

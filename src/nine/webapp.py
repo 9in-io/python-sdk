@@ -291,17 +291,23 @@ class WebAppAuth:
         elif config.get("authorization_response_iss_parameter_supported") is True:
             # RFC 9207 §2.4: the issuer says it always sends iss, so a response without it is forged.
             raise NineError("invalid_issuer", "the callback has no iss parameter", 400)
-        if not self._used_states.add("nine:state:" + sha256_hex(pending["state"]), 1, self.login_timeout + 60):
+        state_key = "nine:state:" + sha256_hex(pending["state"])
+        if not self._used_states.add(state_key, 1, self.login_timeout + 60):
             raise InvalidStateError("this sign-in was already completed")
 
-        tokens = self._token_request(
-            {
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": str(pending.get("redirect_uri") or self.redirect_uri or ""),
-                "code_verifier": str(pending.get("verifier") or ""),
-            }
-        )
+        try:
+            tokens = self._token_request(
+                {
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": str(pending.get("redirect_uri") or self.redirect_uri or ""),
+                    "code_verifier": str(pending.get("verifier") or ""),
+                }
+            )
+        except NineError as error:
+            if error.status is None:  # 9in never answered: the code is unspent, so the callback may be retried
+                self._used_states.delete(state_key)
+            raise
         claims: dict[str, Any] = {}
         if tokens.get("id_token"):
             claims = self._verify_id_token(str(tokens["id_token"]), nonce=str(pending.get("nonce") or ""))
