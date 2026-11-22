@@ -1,12 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.26"]
+requires = ["hatchling>=1.26", "hatch-fancy-pypi-readme>=24"]
 build-backend = "hatchling.build"
 
 [project]
 name = "9in"
 version = "0.1.0"
 description = "Official Python SDK for 9in: sign-in (OIDC + PKCE), access token verification, Management API, adapters and webhooks."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -51,6 +51,21 @@ dev = [
     "mypy>=1.10",
     "ruff>=0.6",
 ]
+
+# PyPI shows the README without the repository around it: make its relative links absolute there.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'src="docs/img/logo.png"'
+replacement = 'src="https://raw.githubusercontent.com/9in-io/python-sdk/main/docs/img/logo.png"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((LICENSE|CHANGELOG\.md)\)'
+replacement = '](https://github.com/9in-io/python-sdk/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/nine"]
